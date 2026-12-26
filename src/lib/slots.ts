@@ -1,0 +1,95 @@
+/**
+ * SLOT RULES — one 30-minute window, one slot per order.
+ *
+ * A slot string looks like "10:00 – 10:30 AM" or "12:30 – 01:00 PM".
+ * Long or grouped windows ("10:00 AM – 12:00 PM") are rejected everywhere:
+ * the booking pickers, the admin slot editor and the slot check on the
+ * order page all read these helpers.
+ */
+
+export const SLOT_MINUTES = 30;
+
+export const SLOT_HOURS_NOTE =
+  "Mon–Sat, 10:00 am – 7:00 pm IST · closed 1–2 pm for lunch · no Sunday slots";
+
+function parseClock(raw: string, fallbackMeridiem?: "AM" | "PM"): number | null {
+  const match = raw.trim().match(/^(\d{1,2})[:.](\d{2})\s*(AM|PM)?$/i);
+  if (!match) return null;
+  let hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const meridiem = (match[3]?.toUpperCase() ?? fallbackMeridiem) as "AM" | "PM" | undefined;
+  if (meridiem === "PM" && hours < 12) hours += 12;
+  if (meridiem === "AM" && hours === 12) hours = 0;
+  return hours * 60 + minutes;
+}
+
+function slotBounds(time: string): { start: number; end: number } | null {
+  const parts = time
+    .split(/[–—-]/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length !== 2) return null;
+  const meridiem = parts[1]!.match(/(AM|PM)/i)?.[1]?.toUpperCase() as "AM" | "PM" | undefined;
+  const start = parseClock(parts[0]!, meridiem);
+  const end = parseClock(parts[1]!, meridiem);
+  if (start === null || end === null) return null;
+  return { start, end: end > start ? end : end + 24 * 60 };
+}
+
+/** Length of a slot string in minutes, or null when it cannot be read. */
+export function slotMinutes(time: string): number | null {
+  const bounds = slotBounds(time);
+  return bounds ? bounds.end - bounds.start : null;
+}
+
+/** True only for a single 30-minute window. */
+export function isThirtyMinuteSlot(time: string): boolean {
+  return slotMinutes(time) === SLOT_MINUTES;
+}
+
+/** Keep only single 30-minute windows, falling back when nothing is valid. */
+export function thirtyMinuteSlots(times: string[], fallback: string[]): string[] {
+  const valid = times.filter(isThirtyMinuteSlot);
+  return valid.length > 0 ? valid : fallback.filter(isThirtyMinuteSlot);
+}
+
+/** Local start time of a slot on its date. */
+export function slotStart(dateIso: string, time: string): Date | null {
+  const bounds = slotBounds(time);
+  if (!bounds) return null;
+  const [year, month, day] = dateIso.split("-").map(Number);
+  if (!year || !month || !day) return null;
+  return new Date(year, month - 1, day, Math.floor(bounds.start / 60), bounds.start % 60, 0, 0);
+}
+
+/** A slot is done once its 30 minutes have run out. */
+export function slotIsDone(slot: { date: string; time: string } | null | undefined): boolean {
+  if (!slot) return false;
+  const start = slotStart(slot.date, slot.time);
+  if (!start) return false;
+  return start.getTime() + SLOT_MINUTES * 60_000 <= Date.now();
+}
+
+/** Reschedule and cancel are only offered while the slot is still ahead. */
+export function slotIsUpcoming(slot: { date: string; time: string } | null | undefined): boolean {
+  if (!slot) return false;
+  const start = slotStart(slot.date, slot.time);
+  if (!start) return false;
+  return start.getTime() > Date.now();
+}
+
+/**
+ * The earliest window that has not started yet. Pickers default to this so a
+ * buyer never books a slot that has already run.
+ */
+export function firstOpenSlot(
+  days: { iso: string }[],
+  times: string[],
+): { date: string; time: string } | null {
+  for (const day of days) {
+    for (const time of times) {
+      if (slotIsUpcoming({ date: day.iso, time })) return { date: day.iso, time };
+    }
+  }
+  return null;
+}
