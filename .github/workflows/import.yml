@@ -1,0 +1,47 @@
+name: Import project
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Copy project from source repo
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/Muralikrishna-yadav-golla/apps-collection.git /tmp/src
+          rm -rf /tmp/src/.git
+          rm -f /tmp/src/src/routes/api/push-github.ts
+          rsync -a --exclude '.github' /tmp/src/ ./
+
+      - name: Drop the temporary publish endpoint from the route tree
+        run: |
+          node -e "
+          const fs = require('fs');
+          const p = 'src/routeTree.gen.ts';
+          let s = fs.readFileSync(p, 'utf8');
+          s = s.replace(/const ApiPushGithubRoute = ApiPushGithubRouteImport\.update\(\{[\s\S]*?\} as any\)\n/, '');
+          s = s.replace(/    '\/api\/push-github': \{[\s\S]*?\n    \}\n/, '');
+          s = s.split('\n').filter((l) => !/ApiPushGithubRoute|\/api\/push-github/.test(l)).join('\n');
+          fs.writeFileSync(p, s);
+          if (/push-github/.test(s)) { throw new Error('route tree still references push-github'); }
+          "
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          rm -f .github/workflows/import.yml
+          git config user.name "loom-house-import"
+          git config user.email "import@users.noreply.github.com"
+          git add -A
+          git commit -m "Import full Dharmavaram Loom House codebase (storefront, buyer accounts, Cloud order ledger, house control room)"
+          git push origin HEAD:main
