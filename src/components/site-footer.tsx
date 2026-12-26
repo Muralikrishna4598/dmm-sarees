@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Facebook,
   Instagram,
@@ -22,31 +22,25 @@ const SOCIAL_ICONS: Record<SocialPlatform, LucideIcon> = {
   x: Twitter,
 };
 
-const COLUMNS = [
-  {
-    title: "Buy",
-    links: [
-      { to: "/shop", label: "Shop sarees" },
-      { to: "/cart", label: "Bulk cart" },
-      { to: "/orders", label: "Orders & returns" },
-      { to: "/appointments", label: "Book a viewing" },
-    ],
-  },
-  {
-    title: "House",
-    links: [
-      { to: "/about", label: "About us" },
-      { to: "/weavers", label: "Weavers & suppliers" },
-      { to: "/contact", label: "Contact us" },
-      { to: "/terms", label: "Terms & conditions" },
-    ],
-  },
+/** Exactly the header tabs — one vocabulary across header, footer and mobile. */
+const TABS = [
+  { to: "/", label: "Home" },
+  { to: "/shop", label: "Shop" },
+  { to: "/orders", label: "Orders" },
+  { to: "/weavers", label: "Weavers & suppliers" },
+  { to: "/about", label: "About" },
+  { to: "/contact", label: "Contact" },
+  { to: "/terms", label: "Terms & conditions" },
 ] as const;
 
 export function SiteFooter() {
   const { settings } = useAdmin();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const socials = settings.socials.filter((s) => s.enabled);
   const methods = settings.paymentMethods.filter((m) => m.enabled).map((m) => m.label);
+
+  // The control room is its own application: no storefront chrome around it.
+  if (pathname.startsWith("/admin")) return null;
 
   return (
     <footer className="mt-20 border-t border-border bg-secondary/40">
@@ -54,23 +48,25 @@ export function SiteFooter() {
         <div className="lg:col-span-2">
           <div className="flex items-center gap-2.5">
             <span className="grid size-9 place-items-center rounded-sm bg-primary text-primary-foreground">
-              <span className="font-display text-base leading-none">D</span>
+              <span className="font-display text-base leading-none">
+                {settings.brand.markText || "D"}
+              </span>
             </span>
-            <span className="font-display text-lg">Dharmavaram Loom House</span>
+            <span className="font-display text-lg">{settings.storeName}</span>
           </div>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">
             A silk house working directly with handloom families across Dharmavaram, Venkatagiri and
-            Punganur since 1978. Bundles, pieces, GST invoices and video-verified packing — no
-            retail counter, no middlemen.
+            Punganur. Bundles, pieces, GST invoices and video-verified packing — no retail counter,
+            no middlemen.
           </p>
           <div className="mt-5 space-y-2 text-sm text-muted-foreground">
             <p className="flex items-start gap-2">
               <MapPin className="mt-0.5 size-4 shrink-0 text-clay" />
-              Loom House, 14 Silk Market Road, Dharmavaram, Andhra Pradesh 515671
+              {settings.address}
             </p>
             <p className="flex items-center gap-2">
               <Phone className="size-4 shrink-0 text-clay" />
-              +91 90000 11221 · Mon–Sat, 10am–7pm IST
+              {settings.phone} · Mon–Sat, 10am–7pm IST
             </p>
             <p className="flex items-center gap-2">
               <Mail className="size-4 shrink-0 text-clay" />
@@ -99,28 +95,27 @@ export function SiteFooter() {
           )}
         </div>
 
-        {COLUMNS.map((col) => (
-          <div key={col.title}>
-            <h3 className="eyebrow text-muted-foreground">{col.title}</h3>
-            <ul className="mt-4 space-y-2.5">
-              {col.links.map((link) => (
-                <li key={link.to}>
-                  <Link
-                    to={link.to}
-                    className="text-sm text-foreground/80 transition-colors hover:text-primary"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <div className="lg:col-span-2">
+          <h3 className="eyebrow text-muted-foreground">Browse the house</h3>
+          <nav aria-label="Storefront" className="mt-4 flex flex-wrap gap-1.5">
+            {TABS.map((tab) => (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                className="rounded-sm border border-border bg-card px-2.5 py-1.5 text-[12.5px] font-medium text-foreground/80 transition-colors hover:border-primary/40 hover:text-primary"
+              >
+                {tab.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
       </div>
 
       <div className="border-t border-border/70">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© {new Date().getFullYear()} Dharmavaram Loom House. Trade accounts only.</p>
+          <p>
+            © {new Date().getFullYear()} {settings.storeName}. Trade accounts only.
+          </p>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{settings.gstEnabled ? `GSTIN ${settings.gstin}` : "GST not charged"}</span>
             <span className="hidden sm:inline">·</span>

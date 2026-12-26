@@ -1,6 +1,8 @@
-import { Building2, Percent, ShoppingBag } from "lucide-react";
+import { Building2, Pencil, Percent, ShoppingBag, X } from "lucide-react";
+import { useState } from "react";
 
 import { NumberRow, SectionCard, TextRow, ToggleRow } from "@/components/admin/controls";
+import { Button } from "@/components/ui/button";
 import { useAdmin } from "@/lib/backend";
 import { gstAmount } from "@/lib/backend/pricing";
 import { inr } from "@/lib/format";
@@ -9,58 +11,103 @@ import { inr } from "@/lib/format";
 
 export function IdentityTab() {
   const { settings, updateSettings } = useAdmin();
-  return (
-    <div className="space-y-5">
+  const [editing, setEditing] = useState(false);
+
+  if (!editing) {
+    return (
       <SectionCard
         title="House identity"
         description="Printed on invoices, the tracking page and every buyer email."
         icon={Building2}
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-sm"
+            onClick={() => setEditing(true)}
+          >
+            <Pencil className="size-3.5" /> Edit
+          </Button>
+        }
       >
-        <TextRow
-          label="Store name"
-          value={settings.storeName}
-          onChange={(v) => updateSettings({ storeName: v })}
-        />
-        <TextRow
-          label="Tagline"
-          value={settings.tagline}
-          onChange={(v) => updateSettings({ tagline: v })}
-        />
-        <TextRow
-          label="GSTIN"
-          hint="Shown on the invoice footer. Leave blank to hide the tax block."
-          value={settings.gstin}
-          onChange={(v) => updateSettings({ gstin: v })}
-        />
-        <TextRow
-          label="Phone"
-          value={settings.phone}
-          onChange={(v) => updateSettings({ phone: v })}
-        />
-        <TextRow
-          label="Email"
-          type="email"
-          value={settings.email}
-          onChange={(v) => updateSettings({ email: v })}
-        />
-        <TextRow
-          label="Registered address"
-          multiline
-          value={settings.address}
-          onChange={(v) => updateSettings({ address: v })}
-        />
+        <dl className="grid gap-x-6 gap-y-3 p-4 sm:grid-cols-2">
+          {[
+            ["Store name", settings.storeName],
+            ["Tagline", settings.tagline],
+            ["GSTIN", settings.gstin || "Not registered"],
+            ["Phone", settings.phone],
+            ["Email", settings.email],
+            ["Registered address", settings.address],
+          ].map(([label, value]) => (
+            <div key={label} className={label === "Registered address" ? "sm:col-span-2" : ""}>
+              <dt className="text-[10.5px] tracking-wide text-muted-foreground uppercase">
+                {label}
+              </dt>
+              <dd className="mt-0.5 text-[13px] font-medium text-foreground">{value || "—"}</dd>
+            </div>
+          ))}
+        </dl>
       </SectionCard>
-    </div>
+    );
+  }
+
+  return (
+    <SectionCard
+      title="House identity"
+      description="Printed on invoices, the tracking page and every buyer email."
+      icon={Building2}
+      action={
+        <Button
+          variant="outline"
+          size="sm"
+          className="rounded-sm"
+          onClick={() => setEditing(false)}
+        >
+          <X className="size-3.5" /> Done
+        </Button>
+      }
+    >
+      <TextRow
+        label="Store name"
+        value={settings.storeName}
+        onChange={(v) => updateSettings({ storeName: v })}
+      />
+      <TextRow
+        label="Tagline"
+        value={settings.tagline}
+        onChange={(v) => updateSettings({ tagline: v })}
+      />
+      <TextRow
+        label="GSTIN"
+        hint="Shown on the invoice footer. Leave blank to hide the tax block."
+        value={settings.gstin}
+        onChange={(v) => updateSettings({ gstin: v })}
+      />
+      <TextRow label="Phone" value={settings.phone} onChange={(v) => updateSettings({ phone: v })} />
+      <TextRow
+        label="Email"
+        type="email"
+        value={settings.email}
+        onChange={(v) => updateSettings({ email: v })}
+      />
+      <TextRow
+        label="Registered address"
+        multiline
+        value={settings.address}
+        onChange={(v) => updateSettings({ address: v })}
+      />
+    </SectionCard>
   );
 }
 
 export function BuyingRulesTab() {
-  const { settings, updateSettings } = useAdmin();
+  const { settings, updateSettings, products, updateProduct } = useAdmin();
+  const bothOff = !settings.allowPieces && !settings.allowBundles;
   return (
     <div className="space-y-5">
       <SectionCard
         title="How buyers may order"
-        description="Turn a buying mode off and it disappears from the shop, the product page and the cart."
+        description="Turn a mode off and it disappears from the shop, the product page and the cart."
         icon={ShoppingBag}
       >
         <ToggleRow
@@ -75,31 +122,11 @@ export function BuyingRulesTab() {
           checked={settings.allowBundles}
           onChange={(v) => updateSettings({ allowBundles: v })}
         />
-        <div className="p-4">
-          <p className="text-[13px] font-medium">Default mode on product pages</p>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {(["pieces", "bundle"] as const).map((mode) => {
-              const disabled = mode === "pieces" ? !settings.allowPieces : !settings.allowBundles;
-              const active = settings.defaultBuyMode === mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => updateSettings({ defaultBuyMode: mode })}
-                  className={[
-                    "rounded-sm border p-3 text-left text-[12.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                    active
-                      ? "border-primary bg-secondary/70"
-                      : "border-border hover:border-primary/40",
-                  ].join(" ")}
-                >
-                  {mode === "pieces" ? "Per piece" : "Per bundle"}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {bothOff && (
+          <p className="border-t border-border bg-destructive/5 p-4 text-[11.5px] text-destructive">
+            Both modes are off — the storefront shows a closed counter instead of a catalogue.
+          </p>
+        )}
         <NumberRow
           label="Minimum pieces per order"
           hint="Cart below this is blocked at checkout with a warning."
@@ -127,16 +154,66 @@ export function BuyingRulesTab() {
       >
         <ToggleRow
           label="Show live stock"
-          hint="Pieces in stock and bundles available on cards and product pages."
+          hint="Pieces in stock, or bundles available, on cards and product pages — in either mode."
           checked={settings.showStock}
           onChange={(v) => updateSettings({ showStock: v })}
         />
         <ToggleRow
           label="Show the weaver"
-          hint="Weaver name, village and rating on product pages."
+          hint="Weaver name and village on product pages."
           checked={settings.showWeaver}
           onChange={(v) => updateSettings({ showWeaver: v })}
         />
+      </SectionCard>
+
+      <SectionCard
+        title="Home page collections"
+        description="Most selling and New arrivals are groups, not guesses — tag a design here and it appears in that row on the storefront."
+        icon={ShoppingBag}
+      >
+        <div className="divide-y divide-border">
+          {products.length === 0 && (
+            <p className="p-4 text-[12px] text-muted-foreground">
+              Add a design first — collections are built from live designs.
+            </p>
+          )}
+          {products.map((product) => (
+            <div key={product.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+              <div className="min-w-0">
+                <p className="truncate text-[12.5px] font-medium">{product.name}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {product.code} · {product.soldThisMonth} sold
+                </p>
+              </div>
+              <div className="flex gap-1.5">
+                {(["best-seller", "new-arrival"] as const).map((tag) => {
+                  const on = product.tags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() =>
+                        updateProduct(product.id, {
+                          tags: on
+                            ? product.tags.filter((t) => t !== tag)
+                            : [...product.tags, tag],
+                        })
+                      }
+                      className={[
+                        "rounded-sm border px-2 py-1 text-[11px] font-medium transition-colors",
+                        on
+                          ? "border-primary bg-secondary text-primary"
+                          : "border-border text-muted-foreground hover:border-primary/40",
+                      ].join(" ")}
+                    >
+                      {tag === "best-seller" ? "Most selling" : "New arrival"}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
       </SectionCard>
     </div>
   );

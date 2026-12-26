@@ -326,6 +326,79 @@ export type Database = {
         }
         Relationships: []
       }
+      staff: {
+        Row: {
+          address: string
+          can_host_video: boolean
+          city: string
+          country: string
+          created_at: string
+          department: string
+          email: string
+          employment_type: string
+          gender: string
+          id: string
+          joined: string
+          name: string
+          notes: string
+          phone: string
+          pincode: string
+          role_title: string
+          salary: number
+          state: string
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          can_host_video?: boolean
+          city?: string
+          country?: string
+          created_at?: string
+          department?: string
+          email?: string
+          employment_type?: string
+          gender?: string
+          id?: string
+          joined?: string
+          name?: string
+          notes?: string
+          phone?: string
+          pincode?: string
+          role_title?: string
+          salary?: number
+          state?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          address?: string
+          can_host_video?: boolean
+          city?: string
+          country?: string
+          created_at?: string
+          department?: string
+          email?: string
+          employment_type?: string
+          gender?: string
+          id?: string
+          joined?: string
+          name?: string
+          notes?: string
+          phone?: string
+          pincode?: string
+          role_title?: string
+          salary?: number
+          state?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -362,7 +435,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "admin" | "staff" | "buyer"
+      app_role: "admin" | "staff" | "buyer" | "super_admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -490,7 +563,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "staff", "buyer"],
+      app_role: ["admin", "staff", "buyer", "super_admin"],
     },
   },
 } as const

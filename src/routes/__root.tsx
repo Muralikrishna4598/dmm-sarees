@@ -16,7 +16,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { Toaster } from "@/components/ui/sonner";
 import { AdminProvider } from "@/lib/backend";
-import { AdminAuthProvider } from "@/lib/backend/auth";
+import { StaffAuthProvider } from "@/lib/backend/auth";
 import { StoreProvider } from "@/lib/store";
 
 function NotFoundComponent() {
@@ -140,7 +140,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AdminAuthProvider>
+      <StaffAuthProvider>
         <AdminProvider>
           <StoreProvider>
             <div className="flex min-h-screen flex-col">
@@ -153,7 +153,7 @@ function RootComponent() {
             <Toaster position="top-center" richColors />
           </StoreProvider>
         </AdminProvider>
-      </AdminAuthProvider>
+      </StaffAuthProvider>
     </QueryClientProvider>
   );
 }

@@ -1,31 +1,23 @@
 import { createFileRoute, Link, Navigate, Outlet, useRouterState } from "@tanstack/react-router";
-import {
-  BarChart3,
-  Boxes,
-  ClipboardList,
-  LayoutDashboard,
-  LogOut,
-  Palette,
-  ShieldCheck,
-  SlidersHorizontal,
-  Store,
-  Users,
-} from "lucide-react";
+import { LogOut } from "lucide-react";
+import { useMemo } from "react";
 
+import { AdminSidebar, AdminTopBar, type AdminAlert } from "@/components/admin/shell";
 import { Button } from "@/components/ui/button";
 import { useAdmin } from "@/lib/backend";
-import { useAdminAuth } from "@/lib/backend/auth";
+import { useStaffAuth } from "@/lib/backend/auth";
+import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
-      { title: "House Control Room — Loom House Configuration" },
+      { title: "Control Room — Dharmavaram Loom House" },
       {
         name: "description",
         content:
-          "Configure buying rules, GST, payments, packing, viewing slots, inventory, suppliers, employees and procurement for the saree house.",
+          "Manage saree inventory, bundle packs, orders, payments, suppliers, weavers and team roles for the wholesale saree house.",
       },
-      { property: "og:title", content: "House Control Room — Loom House Configuration" },
+      { property: "og:title", content: "Control Room — Dharmavaram Loom House" },
       {
         property: "og:description",
         content: "Every storefront rule, price and party record, configured in one place.",
@@ -36,23 +28,58 @@ export const Route = createFileRoute("/admin")({
   component: AdminLayout,
 });
 
-const NAV = [
-  { to: "/admin", label: "Overview", icon: LayoutDashboard },
-  { to: "/admin/settings", label: "Store settings", icon: SlidersHorizontal },
-  { to: "/admin/products", label: "Inventory", icon: Boxes },
-  { to: "/admin/colors", label: "Colour palette", icon: Palette },
-  { to: "/admin/parties", label: "Suppliers & team", icon: Users },
-  { to: "/admin/procurement", label: "Procurement", icon: ClipboardList },
-  { to: "/admin/orders", label: "Order desk", icon: ShieldCheck },
-  { to: "/admin/reports", label: "Rankings", icon: BarChart3 },
-] as const;
-
 function AdminLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { settings, hydrated } = useAdmin();
-  const { signedIn, hydrated: authHydrated, session, signOut } = useAdminAuth();
+  const { settings, products, enquiries } = useAdmin();
+  const { orders } = useStore();
+  const { signedIn, hydrated, isAdmin, isSuperAdmin, isStaff, member, email, signOut } =
+    useStaffAuth();
 
-  if (!authHydrated) {
+  const alerts = useMemo<AdminAlert[]>(() => {
+    const lowStock = products.filter((p) => p.active && p.stockPieces < 40);
+    const unpaid = orders.filter((o) => o.payment.status === "pending");
+    const noHost = orders.filter((o) => o.slot && !o.assignedEmployeeId);
+    const fresh = enquiries.filter((e) => e.status === "new");
+    const list: AdminAlert[] = [];
+    if (unpaid.length > 0)
+      list.push({
+        id: "unpaid",
+        label: `${unpaid.length} order${unpaid.length === 1 ? "" : "s"} awaiting payment`,
+        detail: `Advance rule: ${settings.advanceRequiredPct}% before packing`,
+        to: "/admin/orders",
+        tone: "warn",
+      });
+    if (lowStock.length > 0)
+      list.push({
+        id: "stock",
+        label: `${lowStock.length} design${lowStock.length === 1 ? "" : "s"} low on stock`,
+        detail: lowStock
+          .slice(0, 3)
+          .map((p) => p.code)
+          .join(" · "),
+        to: "/admin/products",
+        tone: "warn",
+      });
+    if (noHost.length > 0)
+      list.push({
+        id: "slots",
+        label: `${noHost.length} viewing slot${noHost.length === 1 ? "" : "s"} without a host`,
+        detail: "Assign a team member who takes video calls",
+        to: "/admin/orders",
+        tone: "info",
+      });
+    if (fresh.length > 0)
+      list.push({
+        id: "enquiries",
+        label: `${fresh.length} new enquir${fresh.length === 1 ? "y" : "ies"}`,
+        detail: "Wholesaler and supplier enquiries",
+        to: "/admin/procurement",
+        tone: "info",
+      });
+    return list;
+  }, [products, orders, enquiries, settings.advanceRequiredPct]);
+
+  if (!hydrated) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-20 text-sm text-muted-foreground">
         Checking your session…
@@ -60,66 +87,64 @@ function AdminLayout() {
     );
   }
 
-  if (!signedIn) {
-    return <Navigate to="/admin/login" />;
+  if (!signedIn) return <Navigate to="/admin/login" />;
+
+  if (!isStaff) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20">
+        <div className="rounded-sm border border-border bg-card p-6">
+          <p className="eyebrow text-clay">No staff access</p>
+          <h1 className="mt-2 font-display text-2xl">This account is not on the team</h1>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+            You are signed in as <span className="font-medium text-foreground">{email}</span>, but
+            that account holds no staff role. Ask an admin to add you, or sign in with a staff
+            account.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button className="rounded-sm" onClick={signOut}>
+              <LogOut className="size-4" /> Sign out
+            </Button>
+            <Button asChild variant="outline" className="rounded-sm">
+              <Link to="/shop">Go to the shop</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
-      <div className="grid gap-5 lg:grid-cols-[228px_1fr] lg:items-start">
-        <aside className="lg:sticky lg:top-28">
-          <div className="rounded-sm border border-border bg-card p-2">
-            <p className="eyebrow px-2 py-2 text-muted-foreground">Control room</p>
-            <nav className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-              {NAV.map((item) => {
-                const active =
-                  item.to === "/admin" ? pathname === "/admin" : pathname.startsWith(item.to);
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className={[
-                      "inline-flex shrink-0 items-center gap-2 rounded-sm px-2.5 py-2 text-[12.5px] font-medium transition-colors",
-                      active
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                    ].join(" ")}
-                  >
-                    <item.icon className="size-3.5" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+    <div className="min-h-screen bg-secondary/25">
+      <AdminTopBar
+        isAdmin={isAdmin}
+        isSuperAdmin={isSuperAdmin}
+        name={member?.name ?? ""}
+        email={email}
+        roleTitle={member?.roleTitle ?? "Team member"}
+        alerts={alerts}
+        onSignOut={signOut}
+      />
 
-          <div className="mt-3 hidden rounded-sm border border-border bg-secondary/50 p-3 lg:block">
-            <p className="text-[11px] font-semibold text-foreground">{settings.storeName}</p>
-            <p className="mt-0.5 truncate text-[10.5px] text-muted-foreground">
-              {hydrated ? (session?.email ?? "Signed in") : "Loading configuration…"}
+      <div className="mx-auto flex w-full max-w-[1560px]">
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-[252px] shrink-0 overflow-y-auto border-r border-border bg-card lg:block">
+          <AdminSidebar isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} pathname={pathname} />
+          <div className="border-t border-border p-3">
+            <p className="text-[10px] leading-relaxed text-muted-foreground">
+              Signed in as{" "}
+              <span className="font-medium text-foreground">{member?.name || email}</span>
             </p>
             <Link
-              to="/"
-              className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-primary"
+              to="/shop"
+              className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-primary hover:underline"
             >
-              <Store className="size-3" /> View storefront
+              View storefront
             </Link>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2 h-7 w-full rounded-sm px-2 text-[11px]"
-              onClick={() => {
-                signOut();
-              }}
-            >
-              <LogOut className="size-3" /> Sign out
-            </Button>
           </div>
         </aside>
 
-        <div className="min-w-0">
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
-        </div>
+        </main>
       </div>
     </div>
   );

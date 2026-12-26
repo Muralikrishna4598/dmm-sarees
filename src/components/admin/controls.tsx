@@ -41,23 +41,33 @@ export function SectionCard({
   icon: Icon,
   children,
   footer,
+  action,
 }: {
   title: string;
   description?: string;
   icon?: LucideIcon;
   children: ReactNode;
   footer?: ReactNode;
+  /** Small control in the card header — usually an Edit / Done button. */
+  action?: ReactNode;
 }) {
   return (
     <section className="rounded-sm border border-border bg-card">
       <div className="border-b border-border p-4">
-        <div className="flex items-center gap-2">
-          {Icon && <Icon className="size-4 text-clay" />}
-          <h2 className="font-display text-[17px]">{title}</h2>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              {Icon && <Icon className="size-4 text-clay" />}
+              <h2 className="font-display text-[17px]">{title}</h2>
+            </div>
+            {description && (
+              <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
+                {description}
+              </p>
+            )}
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
         </div>
-        {description && (
-          <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{description}</p>
-        )}
       </div>
       <div className="divide-y divide-border">{children}</div>
       {footer && (

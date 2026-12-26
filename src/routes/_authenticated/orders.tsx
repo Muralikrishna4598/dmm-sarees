@@ -84,14 +84,6 @@ function OrdersPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-display text-lg">{order.id}</p>
                         <StatusBadge status={order.status} />
-                        <ToneBadge
-                          label={order.payment.status === "paid" ? "Paid" : "Payment pending"}
-                          tone={
-                            order.payment.status === "paid"
-                              ? "border-leaf/30 bg-leaf/10 text-leaf"
-                              : "border-destructive/30 bg-destructive/10 text-destructive"
-                          }
-                        />
                       </div>
                       <p className="mt-1 text-[12px] text-muted-foreground">
                         Placed {formatDate(order.createdAt)} · {order.lines.length} designs ·{" "}

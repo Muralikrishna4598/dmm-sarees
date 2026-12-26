@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
   CalendarClock,
@@ -7,7 +7,6 @@ import {
   Package,
   Plus,
   ShieldCheck,
-  Star,
   Truck,
 } from "lucide-react";
 import { useState } from "react";
@@ -17,16 +16,15 @@ import { SareeCard } from "@/components/saree-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { getSaree, piecesPerUnit, SAREES, unitPrice, WEAVERS, type BuyMode } from "@/lib/catalog";
+import { useAdmin } from "@/lib/backend";
+import type { AdminProduct } from "@/lib/backend/schema";
+import { getSaree, piecesPerUnit, unitPrice, type BuyMode } from "@/lib/catalog";
 import { inr } from "@/lib/format";
 import { useStore } from "@/lib/store";
+import { allowedModes, bundlesAvailable, effectivePerPiece, resolveMode } from "@/lib/storefront";
 
 export const Route = createFileRoute("/shop/$sareeId")({
-  loader: ({ params }) => {
-    const saree = getSaree(params.sareeId);
-    if (!saree) throw notFound();
-    return { saree };
-  },
+  loader: ({ params }) => ({ saree: getSaree(params.sareeId) ?? null }),
   head: ({ loaderData }) => {
     const saree = loaderData?.saree;
     if (!saree) {
@@ -68,32 +66,62 @@ function SareeNotFound() {
 }
 
 function SareeDetailPage() {
-  const { saree } = Route.useLoaderData();
+  const { sareeId } = Route.useParams();
+  const loaderData = Route.useLoaderData();
   const { addToCart } = useStore();
+  const { products, settings } = useAdmin();
+
+  // The dashboard is the source of truth: a design created in the control room
+  // opens here even though it is not in the seeded catalogue.
+  const product: AdminProduct | undefined =
+    products.find((p) => p.slug === sareeId || p.id === sareeId) ??
+    (loaderData.saree ? (loaderData.saree as AdminProduct) : undefined);
+
+  if (!product) return <SareeNotFound />;
+  return <SareeDetail product={product} />;
+}
+
+function SareeDetail({ product }: { product: AdminProduct }) {
+  const { addToCart } = useStore();
+  const { products, settings, activePacks } = useAdmin();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<BuyMode>("pieces");
+
+  const modes = allowedModes(settings);
+  const mode = resolveMode(settings, product.sellMode === "bundle" ? "bundle" : "pieces") ?? "pieces";
+  const [buyMode, setBuyMode] = useState<BuyMode>(mode);
   const [units, setUnits] = useState(1);
   const [activeImage, setActiveImage] = useState(0);
 
-  const weaver = WEAVERS.find((w) => w.id === saree.weaverId);
-  const price = unitPrice(saree, mode);
-  const pieces = piecesPerUnit(saree, mode) * units;
+  const price = unitPrice(product, buyMode);
+  const pieces = piecesPerUnit(product, buyMode) * units;
   const lineTotal = price * units;
-  const listTotal = saree.pricePerPiece * pieces;
+  const listTotal = product.pricePerPiece * pieces;
   const saved = listTotal - lineTotal;
-  const related = SAREES.filter((s) => s.id !== saree.id && s.color === saree.color).slice(0, 4);
-  const fallbackRelated = SAREES.filter((s) => s.id !== saree.id).slice(0, 4);
-  const relatedList = related.length >= 2 ? related : fallbackRelated;
+  const perPiece = effectivePerPiece(product, buyMode);
+  const bundles = bundlesAvailable(product);
+  const soldOut = product.stockPieces <= 0;
+
+  const related = products.filter((p) => p.id !== product.id && p.active && p.stockPieces > 0);
+  const sameColour = related.filter((p) => p.color === product.color);
+  const relatedList = (sameColour.length >= 2 ? sameColour : related).slice(0, 4);
+
+  const packs = activePacks.filter((pack) => pack.sareeIds.includes(product.id));
+  const storefrontFields = settings.customFields.filter(
+    (f) => f.scope === "product" && f.showOnStorefront,
+  );
 
   const specs: Array<[string, string]> = [
-    ["Fabric", saree.fabric],
-    ["Colour", saree.color],
-    ["Border", saree.border],
-    ["Zari", saree.zari],
-    ["Pallu", saree.pallu],
-    ["Blouse", saree.blouse],
-    ["Weight", `${saree.weightGrams} g`],
-    ["Weave time", `${saree.weaveDays} days on a pit loom`],
+    ["Fabric", product.fabric],
+    ["Colour", product.color],
+    ["Border", product.border],
+    ["Zari", product.zari],
+    ["Pallu", product.pallu],
+    ["Blouse", product.blouse],
+    ["Weight", `${product.weightGrams} g`],
+    ["Weave time", `${product.weaveDays} days on a pit loom`],
+    ...storefrontFields.map(
+      (f): [string, string] => [f.label, product.customValues?.[f.id] || "On request"],
+    ),
   ];
 
   return (
@@ -107,7 +135,7 @@ function SareeDetailPage() {
           Shop
         </Link>
         <span>/</span>
-        <span className="text-foreground">{saree.name}</span>
+        <span className="text-foreground">{product.name}</span>
       </nav>
 
       <div className="mt-5 grid gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-12">
@@ -115,13 +143,13 @@ function SareeDetailPage() {
         <div>
           <div className="overflow-hidden rounded-sm border border-border bg-secondary">
             <img
-              src={saree.images[activeImage] ?? saree.images[0]}
-              alt={`${saree.name} — view ${activeImage + 1}`}
+              src={product.images[activeImage] ?? product.images[0]}
+              alt={`${product.name} — view ${activeImage + 1}`}
               className="aspect-[4/5] w-full object-cover"
             />
           </div>
           <div className="mt-3 grid grid-cols-4 gap-2">
-            {saree.images.map((img, i) => (
+            {product.images.map((img, i) => (
               <button
                 key={img}
                 type="button"
@@ -145,7 +173,7 @@ function SareeDetailPage() {
           <div className="mt-5 rounded-sm border border-border bg-card p-4">
             <h2 className="font-display text-lg">About this weave</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {saree.description}
+              {product.description}
             </p>
             <Separator className="my-4" />
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
@@ -160,163 +188,186 @@ function SareeDetailPage() {
         </div>
 
         {/* Buy panel */}
-        <div className="lg:sticky lg:top-28 lg:self-start">
+        <div className="lg:sticky lg:top-24 lg:self-start">
           <div className="flex flex-wrap items-center gap-2">
-            {saree.tags.map((tag) => (
+            {product.tags.map((tag) => (
               <Badge key={tag} className="rounded-sm bg-primary text-[10px] uppercase">
                 {tag.replace("-", " ")}
               </Badge>
             ))}
-            <span className="flex items-center gap-1 text-[12px] text-muted-foreground">
-              <Star className="size-3.5 fill-gold text-gold" />
-              {saree.rating.toFixed(1)} · {saree.reviews} buyer reviews
+            <span className="text-[12px] text-muted-foreground">
+              {product.soldThisMonth} pieces sold this month
             </span>
           </div>
 
-          <h1 className="mt-3 font-display text-3xl leading-tight sm:text-4xl">{saree.name}</h1>
+          <h1 className="mt-3 font-display text-3xl leading-tight sm:text-4xl">{product.name}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Woven by{" "}
-            <Link
-              to="/weavers"
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              {saree.weaver}
-            </Link>{" "}
-            · {saree.village} · {saree.fabric}
+            {settings.showWeaver ? (
+              <>
+                Woven by{" "}
+                <Link
+                  to="/weavers"
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  {product.weaver}
+                </Link>{" "}
+                · {product.village} · {product.fabric}
+              </>
+            ) : (
+              product.fabric
+            )}
           </p>
 
           <div className="mt-5 rounded-sm border border-border bg-card p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="eyebrow text-muted-foreground">Buying mode</p>
-                <p className="mt-1 text-[12px] text-muted-foreground">
-                  {mode === "pieces"
-                    ? "No minimum per design — the 6-piece minimum applies to the cart."
-                    : `A sealed bundle of ${saree.bundleSize} identical sarees from the same warp.`}
-                </p>
-              </div>
-            </div>
+            {modes.length === 0 ? (
+              <p className="text-[12.5px] text-destructive">
+                Ordering is paused. Talk to the desk to open a buying window.
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="eyebrow text-muted-foreground">Buying mode</p>
+                    <p className="mt-1 text-[12px] text-muted-foreground">
+                      {buyMode === "pieces"
+                        ? `No minimum per design — the ${settings.minOrderPieces}-piece minimum applies to the cart.`
+                        : `A sealed bundle of ${product.bundleSize} identical sarees from the same warp.`}
+                    </p>
+                  </div>
+                </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("pieces");
-                  setUnits(1);
-                }}
-                className={[
-                  "rounded-sm border p-3 text-left transition-colors",
-                  mode === "pieces"
-                    ? "border-primary bg-secondary/70"
-                    : "border-border hover:border-primary/40",
-                ].join(" ")}
-              >
-                <span className="flex items-center gap-1.5 text-[12px] font-semibold">
-                  <Check
-                    className={mode === "pieces" ? "size-3.5 text-primary" : "size-3.5 opacity-0"}
-                  />
-                  Per piece
-                </span>
-                <span className="tabular mt-1 block text-lg font-semibold">
-                  {inr(saree.pricePerPiece)}
-                </span>
-                <span className="text-[11px] text-muted-foreground">1 saree</span>
-              </button>
+                <div className={modes.length > 1 ? "mt-3 grid grid-cols-2 gap-2" : "mt-3"}>
+                  {modes.includes("pieces") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBuyMode("pieces");
+                        setUnits(1);
+                      }}
+                      className={[
+                        "rounded-sm border p-3 text-left transition-colors",
+                        buyMode === "pieces"
+                          ? "border-primary bg-secondary/70"
+                          : "border-border hover:border-primary/40",
+                      ].join(" ")}
+                    >
+                      <span className="flex items-center gap-1.5 text-[12px] font-semibold">
+                        <Check
+                          className={
+                            buyMode === "pieces" ? "size-3.5 text-primary" : "size-3.5 opacity-0"
+                          }
+                        />
+                        Per piece
+                      </span>
+                      <span className="tabular mt-1 block text-lg font-semibold">
+                        {inr(product.pricePerPiece)}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">1 saree</span>
+                    </button>
+                  )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("bundle");
-                  setUnits(1);
-                }}
-                className={[
-                  "rounded-sm border p-3 text-left transition-colors",
-                  mode === "bundle"
-                    ? "border-primary bg-secondary/70"
-                    : "border-border hover:border-primary/40",
-                ].join(" ")}
-              >
-                <span className="flex items-center gap-1.5 text-[12px] font-semibold">
-                  <Check
-                    className={mode === "bundle" ? "size-3.5 text-primary" : "size-3.5 opacity-0"}
-                  />
-                  Bundle of {saree.bundleSize}
-                </span>
-                <span className="tabular mt-1 block text-lg font-semibold">
-                  {inr(unitPrice(saree, "bundle"))}
-                </span>
-                <span className="text-[11px] text-clay">
-                  save {saree.bundleDiscountPct}% ·{" "}
-                  {inr(unitPrice(saree, "bundle") / saree.bundleSize)}/pc
-                </span>
-              </button>
-            </div>
+                  {modes.includes("bundle") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBuyMode("bundle");
+                        setUnits(1);
+                      }}
+                      className={[
+                        "rounded-sm border p-3 text-left transition-colors",
+                        buyMode === "bundle"
+                          ? "border-primary bg-secondary/70"
+                          : "border-border hover:border-primary/40",
+                      ].join(" ")}
+                    >
+                      <span className="flex items-center gap-1.5 text-[12px] font-semibold">
+                        <Check
+                          className={
+                            buyMode === "bundle" ? "size-3.5 text-primary" : "size-3.5 opacity-0"
+                          }
+                        />
+                        Bundle of {product.bundleSize}
+                      </span>
+                      <span className="tabular mt-1 block text-lg font-semibold">
+                        {inr(unitPrice(product, "bundle"))}
+                      </span>
+                      <span className="text-[11px] text-clay">
+                        save {product.bundleDiscountPct}% · {inr(perPiece)}/pc
+                      </span>
+                    </button>
+                  )}
+                </div>
 
-            <div className="mt-4 flex items-center justify-between gap-3">
-              <div className="inline-flex items-center rounded-sm border border-border">
-                <button
-                  type="button"
-                  onClick={() => setUnits((u) => Math.max(1, u - 1))}
-                  className="grid size-9 place-items-center text-foreground transition-colors hover:bg-secondary"
-                  aria-label="Decrease quantity"
-                >
-                  <Minus className="size-3.5" />
-                </button>
-                <span className="tabular w-10 text-center text-sm font-semibold">{units}</span>
-                <button
-                  type="button"
-                  onClick={() => setUnits((u) => Math.min(99, u + 1))}
-                  className="grid size-9 place-items-center text-foreground transition-colors hover:bg-secondary"
-                  aria-label="Increase quantity"
-                >
-                  <Plus className="size-3.5" />
-                </button>
-              </div>
-              <div className="text-right">
-                <p className="tabular text-xl font-semibold text-foreground">{inr(lineTotal)}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {pieces} pieces · excl. GST
-                  {saved > 0 ? ` · you save ${inr(saved)}` : ""}
-                </p>
-              </div>
-            </div>
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  <div className="inline-flex items-center rounded-sm border border-border">
+                    <button
+                      type="button"
+                      onClick={() => setUnits((u) => Math.max(1, u - 1))}
+                      className="grid size-9 place-items-center text-foreground transition-colors hover:bg-secondary"
+                      aria-label="Decrease quantity"
+                    >
+                      <Minus className="size-3.5" />
+                    </button>
+                    <span className="tabular w-10 text-center text-sm font-semibold">{units}</span>
+                    <button
+                      type="button"
+                      onClick={() => setUnits((u) => Math.min(99, u + 1))}
+                      className="grid size-9 place-items-center text-foreground transition-colors hover:bg-secondary"
+                      aria-label="Increase quantity"
+                    >
+                      <Plus className="size-3.5" />
+                    </button>
+                  </div>
+                  <div className="text-right">
+                    <p className="tabular text-xl font-semibold text-foreground">{inr(lineTotal)}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {pieces} pieces · excl. GST
+                      {saved > 0 ? ` · you save ${inr(saved)}` : ""}
+                    </p>
+                  </div>
+                </div>
 
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              <Button
-                className="rounded-sm"
-                onClick={() => {
-                  addToCart(saree.id, mode, units);
-                  toast.success("Added to bulk cart", {
-                    description: `${units} × ${mode === "bundle" ? `bundle of ${saree.bundleSize}` : "piece"} · ${saree.name}`,
-                  });
-                }}
-              >
-                Add to cart
-              </Button>
-              <Button
-                variant="outline"
-                className="rounded-sm"
-                onClick={() => {
-                  addToCart(saree.id, mode, units);
-                  void navigate({ to: "/checkout" });
-                }}
-              >
-                Order now <ArrowRight className="size-4" />
-              </Button>
-            </div>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <Button
+                    className="rounded-sm"
+                    disabled={soldOut}
+                    onClick={() => {
+                      addToCart(product.id, buyMode, units);
+                      toast.success("Added to bulk cart", {
+                        description: `${units} × ${buyMode === "bundle" ? `bundle of ${product.bundleSize}` : "piece"} · ${product.name}`,
+                      });
+                    }}
+                  >
+                    {soldOut ? "Out of stock" : "Add to cart"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="rounded-sm"
+                    disabled={soldOut}
+                    onClick={() => {
+                      addToCart(product.id, buyMode, units);
+                      void navigate({ to: "/checkout" });
+                    }}
+                  >
+                    Order now <ArrowRight className="size-4" />
+                  </Button>
+                </div>
 
-            <Button asChild variant="ghost" className="mt-2 w-full rounded-sm text-[13px]">
-              <Link to="/appointments">
-                <CalendarClock className="size-4" /> Book a slot to view this saree
-              </Link>
-            </Button>
+                <Button asChild variant="ghost" className="mt-2 w-full rounded-sm text-[13px]">
+                  <Link to="/appointments">
+                    <CalendarClock className="size-4" /> Book a slot to view this saree
+                  </Link>
+                </Button>
+              </>
+            )}
 
             <div className="mt-4 space-y-2 border-t border-border pt-3 text-[12px] text-muted-foreground">
-              <p className="flex items-center gap-2">
-                <Package className="size-3.5 text-clay" />
-                {saree.stockPieces} pieces in stock ·{" "}
-                {Math.ceil(saree.stockPieces / saree.bundleSize)} bundles available
-              </p>
+              {settings.showStock && (
+                <p className="flex items-center gap-2">
+                  <Package className="size-3.5 text-clay" />
+                  {product.stockPieces} pieces in stock · {bundles} bundles available
+                </p>
+              )}
               <p className="flex items-center gap-2">
                 <Truck className="size-3.5 text-clay" />
                 Packed in 48h · tracked dispatch across India
@@ -328,22 +379,19 @@ function SareeDetailPage() {
             </div>
           </div>
 
-          {weaver && (
+          {packs.length > 0 && (
             <div className="mt-4 rounded-sm border border-border bg-secondary/40 p-4">
-              <p className="eyebrow text-clay">The weaver</p>
-              <div className="mt-2 flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-display text-base">{weaver.name}</p>
-                  <p className="text-[12px] text-muted-foreground">
-                    {weaver.village} · {weaver.looms} looms · weaving since {weaver.since}
-                  </p>
-                  <p className="mt-1 text-[12px] text-muted-foreground">{weaver.specialty}</p>
-                </div>
-                <span className="flex shrink-0 items-center gap-1 rounded-sm bg-card px-2 py-1 text-[12px] font-semibold">
-                  <Star className="size-3 fill-gold text-gold" />
-                  {weaver.rating.toFixed(1)}
-                </span>
-              </div>
+              <p className="eyebrow text-clay">Part of a bundle pack</p>
+              <ul className="mt-2 space-y-1.5">
+                {packs.map((pack) => (
+                  <li key={pack.id} className="text-[12.5px]">
+                    <span className="font-medium">{pack.name}</span>{" "}
+                    <span className="text-muted-foreground">
+                      · {pack.piecesPerDesign} pieces of each design
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
@@ -358,7 +406,7 @@ function SareeDetailPage() {
         </div>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {relatedList.map((s) => (
-            <SareeCard key={s.id} saree={s} />
+            <SareeCard key={s.id} saree={s} mode={buyMode} />
           ))}
         </div>
       </section>

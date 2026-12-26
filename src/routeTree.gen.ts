@@ -23,13 +23,17 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedCheckoutRouteImport } from './routes/_authenticated/checkout'
 import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated/orders'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminBundlesRouteImport } from './routes/admin.bundles'
 import { Route as AdminColorsRouteImport } from './routes/admin.colors'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminPartiesRouteImport } from './routes/admin.parties'
+import { Route as AdminPlatformRouteImport } from './routes/admin.platform'
 import { Route as AdminProcurementRouteImport } from './routes/admin.procurement'
 import { Route as AdminProductsRouteImport } from './routes/admin.products'
+import { Route as AdminProfileRouteImport } from './routes/admin.profile'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminTeamRouteImport } from './routes/admin.team'
 import { Route as AdminLoginRouteImport } from './routes/admin_.login'
 import { Route as ApiPushGithubRouteImport } from './routes/api/push-github'
 import { Route as ShopIndexRouteImport } from './routes/shop.index'
@@ -107,6 +111,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminBundlesRoute = AdminBundlesRouteImport.update({
+  id: '/bundles',
+  path: '/bundles',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminColorsRoute = AdminColorsRouteImport.update({
   id: '/colors',
   path: '/colors',
@@ -122,6 +131,11 @@ const AdminPartiesRoute = AdminPartiesRouteImport.update({
   path: '/parties',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPlatformRoute = AdminPlatformRouteImport.update({
+  id: '/platform',
+  path: '/platform',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminProcurementRoute = AdminProcurementRouteImport.update({
   id: '/procurement',
   path: '/procurement',
@@ -132,6 +146,11 @@ const AdminProductsRoute = AdminProductsRouteImport.update({
   path: '/products',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminProfileRoute = AdminProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -140,6 +159,11 @@ const AdminReportsRoute = AdminReportsRouteImport.update({
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTeamRoute = AdminTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
@@ -187,13 +211,17 @@ export interface FileRoutesByFullPath {
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/orders': typeof AuthenticatedOrdersRoute
+  '/admin/bundles': typeof AdminBundlesRoute
   '/admin/colors': typeof AdminColorsRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/parties': typeof AdminPartiesRoute
+  '/admin/platform': typeof AdminPlatformRoute
   '/admin/procurement': typeof AdminProcurementRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/profile': typeof AdminProfileRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/team': typeof AdminTeamRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/push-github': typeof ApiPushGithubRoute
   '/shop/$sareeId': typeof ShopSareeIdRoute
@@ -213,13 +241,17 @@ export interface FileRoutesByTo {
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/checkout': typeof AuthenticatedCheckoutRoute
   '/orders': typeof AuthenticatedOrdersRoute
+  '/admin/bundles': typeof AdminBundlesRoute
   '/admin/colors': typeof AdminColorsRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/parties': typeof AdminPartiesRoute
+  '/admin/platform': typeof AdminPlatformRoute
   '/admin/procurement': typeof AdminProcurementRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/profile': typeof AdminProfileRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/team': typeof AdminTeamRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/push-github': typeof ApiPushGithubRoute
   '/shop/$sareeId': typeof ShopSareeIdRoute
@@ -243,13 +275,17 @@ export interface FileRoutesById {
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
   '/_authenticated/checkout': typeof AuthenticatedCheckoutRoute
   '/_authenticated/orders': typeof AuthenticatedOrdersRoute
+  '/admin/bundles': typeof AdminBundlesRoute
   '/admin/colors': typeof AdminColorsRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/parties': typeof AdminPartiesRoute
+  '/admin/platform': typeof AdminPlatformRoute
   '/admin/procurement': typeof AdminProcurementRoute
   '/admin/products': typeof AdminProductsRoute
+  '/admin/profile': typeof AdminProfileRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/team': typeof AdminTeamRoute
   '/admin_/login': typeof AdminLoginRoute
   '/api/push-github': typeof ApiPushGithubRoute
   '/shop/$sareeId': typeof ShopSareeIdRoute
@@ -273,13 +309,17 @@ export interface FileRouteTypes {
     | '/appointments'
     | '/checkout'
     | '/orders'
+    | '/admin/bundles'
     | '/admin/colors'
     | '/admin/orders'
     | '/admin/parties'
+    | '/admin/platform'
     | '/admin/procurement'
     | '/admin/products'
+    | '/admin/profile'
     | '/admin/reports'
     | '/admin/settings'
+    | '/admin/team'
     | '/admin/login'
     | '/api/push-github'
     | '/shop/$sareeId'
@@ -299,13 +339,17 @@ export interface FileRouteTypes {
     | '/appointments'
     | '/checkout'
     | '/orders'
+    | '/admin/bundles'
     | '/admin/colors'
     | '/admin/orders'
     | '/admin/parties'
+    | '/admin/platform'
     | '/admin/procurement'
     | '/admin/products'
+    | '/admin/profile'
     | '/admin/reports'
     | '/admin/settings'
+    | '/admin/team'
     | '/admin/login'
     | '/api/push-github'
     | '/shop/$sareeId'
@@ -328,13 +372,17 @@ export interface FileRouteTypes {
     | '/_authenticated/appointments'
     | '/_authenticated/checkout'
     | '/_authenticated/orders'
+    | '/admin/bundles'
     | '/admin/colors'
     | '/admin/orders'
     | '/admin/parties'
+    | '/admin/platform'
     | '/admin/procurement'
     | '/admin/products'
+    | '/admin/profile'
     | '/admin/reports'
     | '/admin/settings'
+    | '/admin/team'
     | '/admin_/login'
     | '/api/push-github'
     | '/shop/$sareeId'
@@ -460,6 +508,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/bundles': {
+      id: '/admin/bundles'
+      path: '/bundles'
+      fullPath: '/admin/bundles'
+      preLoaderRoute: typeof AdminBundlesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/colors': {
       id: '/admin/colors'
       path: '/colors'
@@ -481,6 +536,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPartiesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/platform': {
+      id: '/admin/platform'
+      path: '/platform'
+      fullPath: '/admin/platform'
+      preLoaderRoute: typeof AdminPlatformRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/procurement': {
       id: '/admin/procurement'
       path: '/procurement'
@@ -495,6 +557,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminProductsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/profile': {
+      id: '/admin/profile'
+      path: '/profile'
+      fullPath: '/admin/profile'
+      preLoaderRoute: typeof AdminProfileRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/reports': {
       id: '/admin/reports'
       path: '/reports'
@@ -507,6 +576,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/admin/settings'
       preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/team': {
+      id: '/admin/team'
+      path: '/team'
+      fullPath: '/admin/team'
+      preLoaderRoute: typeof AdminTeamRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin_/login': {
@@ -572,24 +648,32 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface AdminRouteChildren {
+  AdminBundlesRoute: typeof AdminBundlesRoute
   AdminColorsRoute: typeof AdminColorsRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminPartiesRoute: typeof AdminPartiesRoute
+  AdminPlatformRoute: typeof AdminPlatformRoute
   AdminProcurementRoute: typeof AdminProcurementRoute
   AdminProductsRoute: typeof AdminProductsRoute
+  AdminProfileRoute: typeof AdminProfileRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminTeamRoute: typeof AdminTeamRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminBundlesRoute: AdminBundlesRoute,
   AdminColorsRoute: AdminColorsRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminPartiesRoute: AdminPartiesRoute,
+  AdminPlatformRoute: AdminPlatformRoute,
   AdminProcurementRoute: AdminProcurementRoute,
   AdminProductsRoute: AdminProductsRoute,
+  AdminProfileRoute: AdminProfileRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminTeamRoute: AdminTeamRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 

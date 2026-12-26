@@ -16,8 +16,10 @@ import {
 import { SareeCard } from "@/components/saree-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { IMAGES, SAREES, unitPrice } from "@/lib/catalog";
+import { useAdmin } from "@/lib/backend";
+import { IMAGES, unitPrice } from "@/lib/catalog";
 import { inr } from "@/lib/format";
+import { allowedModes, inStock, resolveMode } from "@/lib/storefront";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -63,10 +65,6 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-const bestSellers = SAREES.filter((s) => s.tags.includes("best-seller")).slice(0, 4);
-const newArrivals = SAREES.filter((s) => s.tags.includes("new-arrival")).slice(0, 4);
-const heroSaree = SAREES[0]!;
-
 const TRUST = [
   {
     icon: BadgeCheck,
@@ -94,7 +92,7 @@ const STEPS = [
   {
     icon: Boxes,
     title: "Pick pieces or bundles",
-    body: "Shop by the piece, or take a bundle of 4–8 and save up to 12% on the same saree.",
+    body: "Shop by the piece, or take a bundle of 4–8 and save on the same saree.",
   },
   {
     icon: CalendarClock,
@@ -119,6 +117,19 @@ const STEPS = [
 ];
 
 function HomePage() {
+  const { settings, activeProducts } = useAdmin();
+  const live = inStock(activeProducts);
+  const mode = resolveMode(settings) ?? "pieces";
+  const modes = allowedModes(settings);
+
+  // Collections are set in the control room: a design tagged best-seller or
+  // new-arrival here is exactly what the home page shows.
+  const bestSellers = live.filter((s) => s.tags.includes("best-seller")).slice(0, 4);
+  const newArrivals = live.filter((s) => s.tags.includes("new-arrival")).slice(0, 4);
+  const bestList = bestSellers.length > 0 ? bestSellers : [...live].sort((a, b) => b.soldThisMonth - a.soldThisMonth).slice(0, 4);
+  const newList = newArrivals.length > 0 ? newArrivals : live.slice(0, 4);
+  const heroSaree = live[0];
+
   return (
     <div>
       {/* Hero */}
@@ -127,7 +138,7 @@ function HomePage() {
           <div>
             <p className="eyebrow flex items-center gap-2 text-clay">
               <span className="inline-block h-px w-8 bg-clay" />
-              Dharmavaram · since 1978
+              Dharmavaram · handloom silk
             </p>
             <h1 className="mt-4 font-display text-[2.6rem] leading-[1.05] tracking-tight sm:text-5xl lg:text-[3.9rem]">
               Silk, sold the way
@@ -153,9 +164,9 @@ function HomePage() {
             <dl className="mt-9 grid max-w-lg grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-6 sm:grid-cols-4">
               {[
                 ["48h", "dispatch window"],
-                ["6", "piece minimum"],
+                [String(settings.minOrderPieces), "piece minimum"],
                 ["2–5", "day delivery"],
-                ["5%", "GST invoice"],
+                [settings.gstEnabled ? `${settings.gstRatePct}%` : "No", "GST invoice"],
               ].map(([value, label]) => (
                 <div key={label}>
                   <dt className="tabular font-display text-2xl text-primary">{value}</dt>
@@ -175,25 +186,29 @@ function HomePage() {
                 className="aspect-[4/3] w-full object-cover lg:aspect-[5/4]"
               />
             </div>
-            <div className="absolute -bottom-5 left-4 right-4 rounded-sm border border-border bg-card/95 p-3.5 backdrop-blur sm:left-6 sm:right-auto sm:w-72">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-display text-sm">{heroSaree.name}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Bundle of {heroSaree.bundleSize} · save {heroSaree.bundleDiscountPct}%
+            {heroSaree && (
+              <div className="absolute -bottom-5 left-4 right-4 rounded-sm border border-border bg-card/95 p-3.5 backdrop-blur sm:left-6 sm:right-auto sm:w-72">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm">{heroSaree.name}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {mode === "bundle"
+                        ? `Bundle of ${heroSaree.bundleSize} · save ${heroSaree.bundleDiscountPct}%`
+                        : "Priced per piece"}
+                    </p>
+                  </div>
+                  <p className="tabular shrink-0 text-sm font-semibold text-primary">
+                    {inr(unitPrice(heroSaree, mode))}
                   </p>
                 </div>
-                <p className="tabular shrink-0 text-sm font-semibold text-primary">
-                  {inr(unitPrice(heroSaree, "bundle"))}
+                <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-secondary">
+                  <div className="h-full w-2/3 rounded-full bg-gold" />
+                </div>
+                <p className="mt-1.5 text-[10px] text-muted-foreground">
+                  {heroSaree.stockPieces} pieces in the current batch
                 </p>
               </div>
-              <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-secondary">
-                <div className="h-full w-2/3 rounded-full bg-gold" />
-              </div>
-              <p className="mt-1.5 text-[10px] text-muted-foreground">
-                {heroSaree.stockPieces} pieces in the current batch
-              </p>
-            </div>
+            )}
           </div>
         </div>
       </section>
@@ -224,21 +239,21 @@ function HomePage() {
               The lines our retailers reorder
             </h2>
             <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-              Ranked by pieces dispatched in the last 30 days across 140+ partner counters.
+              Ranked by pieces dispatched in the last 30 days across our partner counters.
             </p>
           </div>
           <Link
             to="/shop"
             className="group inline-flex items-center gap-1.5 text-sm font-medium text-primary"
           >
-            View all 12 designs
+            View all {live.length} designs
             <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
           </Link>
         </div>
 
         <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {bestSellers.map((saree) => (
-            <SareeCard key={saree.id} saree={saree} />
+          {bestList.map((saree) => (
+            <SareeCard key={saree.id} saree={saree} mode={mode} />
           ))}
         </div>
       </section>
@@ -252,80 +267,87 @@ function HomePage() {
               Pieces for testing, bundles for margin
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Every design is priced twice. Take a few pieces to test a counter, then switch the
-              same saree to a bundle and the per-piece rate drops automatically.
+              {modes.length > 1
+                ? "Every design is priced twice. Take a few pieces to test a counter, then switch the same saree to a bundle and the per-piece rate drops automatically."
+                : modes[0] === "bundle"
+                  ? "The house is selling by the bundle this season — sealed packs from one warp, priced with the bulk discount."
+                  : "The house is selling by the piece this season — mix any designs and the cart minimum applies to the order."}
             </p>
           </div>
 
           <div className="mt-8 grid gap-4 lg:grid-cols-2">
-            <div className="rounded-sm border border-border bg-card p-6">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-xl">By the piece</h3>
-                <Badge variant="secondary" className="rounded-sm text-[10px] uppercase">
-                  No minimum per design
-                </Badge>
+            {modes.includes("pieces") && heroSaree && (
+              <div className="rounded-sm border border-border bg-card p-6">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-xl">By the piece</h3>
+                  <Badge variant="secondary" className="rounded-sm text-[10px] uppercase">
+                    No minimum per design
+                  </Badge>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Mix any designs. The {settings.minOrderPieces}-piece order minimum applies to the
+                  cart, not to a single saree.
+                </p>
+                <ul className="mt-5 space-y-2.5 text-sm">
+                  {[
+                    ["Piece rate", `${inr(heroSaree.pricePerPiece)} / piece`],
+                    ["Cart minimum", `${settings.minOrderPieces} pieces`],
+                    ["Viewing slot", "Video or showroom"],
+                    ["Packing", "Standard or with video"],
+                  ].map(([k, v]) => (
+                    <li
+                      key={k}
+                      className="flex items-center justify-between gap-3 border-b border-border/60 pb-2.5"
+                    >
+                      <span className="text-muted-foreground">{k}</span>
+                      <span className="font-medium text-foreground">{v}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Mix any designs. The 6-piece order minimum applies to the cart, not to a single
-                saree.
-              </p>
-              <ul className="mt-5 space-y-2.5 text-sm">
-                {[
-                  ["Piece rate", `${inr(heroSaree.pricePerPiece)} / piece`],
-                  ["Cart minimum", "6 pieces"],
-                  ["Viewing slot", "Video or showroom"],
-                  ["Packing", "Standard or with video"],
-                ].map(([k, v]) => (
-                  <li
-                    key={k}
-                    className="flex items-center justify-between gap-3 border-b border-border/60 pb-2.5"
-                  >
-                    <span className="text-muted-foreground">{k}</span>
-                    <span className="font-medium text-foreground">{v}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            )}
 
-            <div className="relative overflow-hidden rounded-sm border border-primary/25 bg-primary p-6 text-primary-foreground silk-weave">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-xl">By the bundle</h3>
-                <Badge className="rounded-sm bg-gold text-[10px] font-semibold text-accent-foreground uppercase">
-                  Save up to 12%
-                </Badge>
+            {modes.includes("bundle") && heroSaree && (
+              <div className="relative overflow-hidden rounded-sm border border-primary/25 bg-primary p-6 text-primary-foreground silk-weave">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-xl">By the bundle</h3>
+                  <Badge className="rounded-sm bg-gold text-[10px] font-semibold text-accent-foreground uppercase">
+                    Save up to {heroSaree.bundleDiscountPct}%
+                  </Badge>
+                </div>
+                <p className="mt-2 text-sm text-primary-foreground/75">
+                  A sealed bundle of {heroSaree.bundleSize} identical sarees, cut from the same warp
+                  so the colour matches across the counter.
+                </p>
+                <ul className="mt-5 space-y-2.5 text-sm">
+                  {[
+                    [
+                      "Bundle rate",
+                      `${inr(unitPrice(heroSaree, "bundle"))} / ${heroSaree.bundleSize} pcs`,
+                    ],
+                    [
+                      "Per piece",
+                      `${inr(unitPrice(heroSaree, "bundle") / heroSaree.bundleSize)} / piece`,
+                    ],
+                    ["Colour match", "Same warp, guaranteed"],
+                    ["Packing", "Muslin bag + box"],
+                  ].map(([k, v]) => (
+                    <li
+                      key={k}
+                      className="flex items-center justify-between gap-3 border-b border-primary-foreground/15 pb-2.5"
+                    >
+                      <span className="text-primary-foreground/70">{k}</span>
+                      <span className="font-medium">{v}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Button asChild variant="secondary" className="mt-5 w-full rounded-sm">
+                  <Link to="/shop" search={{ mode: "bundle" }}>
+                    Shop bundles <ArrowRight className="size-4" />
+                  </Link>
+                </Button>
               </div>
-              <p className="mt-2 text-sm text-primary-foreground/75">
-                A sealed bundle of {heroSaree.bundleSize} identical sarees, cut from the same warp
-                so the colour matches across the counter.
-              </p>
-              <ul className="mt-5 space-y-2.5 text-sm">
-                {[
-                  [
-                    "Bundle rate",
-                    `${inr(unitPrice(heroSaree, "bundle"))} / ${heroSaree.bundleSize} pcs`,
-                  ],
-                  [
-                    "Per piece",
-                    `${inr(unitPrice(heroSaree, "bundle") / heroSaree.bundleSize)} / piece`,
-                  ],
-                  ["Colour match", "Same warp, guaranteed"],
-                  ["Packing", "Muslin bag + box"],
-                ].map(([k, v]) => (
-                  <li
-                    key={k}
-                    className="flex items-center justify-between gap-3 border-b border-primary-foreground/15 pb-2.5"
-                  >
-                    <span className="text-primary-foreground/70">{k}</span>
-                    <span className="font-medium">{v}</span>
-                  </li>
-                ))}
-              </ul>
-              <Button asChild variant="secondary" className="mt-5 w-full rounded-sm">
-                <Link to="/shop" search={{ mode: "bundle" }}>
-                  Shop bundles <ArrowRight className="size-4" />
-                </Link>
-              </Button>
-            </div>
+            )}
           </div>
         </div>
       </section>
@@ -353,8 +375,8 @@ function HomePage() {
         </div>
 
         <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {newArrivals.map((saree) => (
-            <SareeCard key={saree.id} saree={saree} />
+          {newList.map((saree) => (
+            <SareeCard key={saree.id} saree={saree} mode={mode} />
           ))}
         </div>
       </section>
@@ -401,7 +423,7 @@ function HomePage() {
             </div>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" variant="secondary" className="rounded-sm">
-                <Link to="/contact">Request a bundle sheet</Link>
+                <Link to="/contact">Enquire now</Link>
               </Button>
               <Button
                 asChild
@@ -409,7 +431,7 @@ function HomePage() {
                 variant="outline"
                 className="rounded-sm border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
               >
-                <Link to="/terms">Read the trade terms</Link>
+                <Link to="/terms">Terms & conditions</Link>
               </Button>
             </div>
           </div>

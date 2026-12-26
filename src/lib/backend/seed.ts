@@ -1,15 +1,24 @@
 import { EMPLOYEES, SAREES, SUPPLIERS, WEAVERS } from "@/lib/catalog";
 
+import { formatSku } from "./sku";
+
 import type {
+  AdminPermissions,
   AdminProduct,
-  AdminState,
+  BrandConfig,
+  BundlePack,
+  CategoryDef,
   ColorDef,
+  Coupon,
   Employee,
   Enquiry,
   Party,
   PreOrder,
+  PricingStrategy,
   PurchaseOrder,
+  SlotConfig,
   StoreSettings,
+  StorefrontModules,
 } from "./schema";
 
 /**
@@ -36,8 +45,58 @@ const COSTS: Record<string, [bare: number, freight: number, other: number]> = {
   "dsp-112": [3800, 70, 105],
 };
 
+export function seedCategories(): CategoryDef[] {
+  return [
+    {
+      id: "cat-silk",
+      name: "Dharmavaram Silk",
+      prefix: "DMM-SILK",
+      nextNumber: SAREES.length + 1,
+      padding: 7,
+      defaultGstPct: 5,
+      defaultBundleSize: 6,
+      description: "Pure 3-ply and 4-ply silk woven in Dharmavaram, tested gold zari.",
+      active: true,
+    },
+    {
+      id: "cat-soft",
+      name: "Soft Silk",
+      prefix: "DMM-SFSK",
+      nextNumber: 1,
+      padding: 7,
+      defaultGstPct: 5,
+      defaultBundleSize: 6,
+      description: "Lighter soft-silk drape for daily and gifting trade.",
+      active: true,
+    },
+    {
+      id: "cat-venkatagiri",
+      name: "Venkatagiri Cotton",
+      prefix: "DMM-VKCT",
+      nextNumber: 1,
+      padding: 7,
+      defaultGstPct: 5,
+      defaultBundleSize: 12,
+      description: "Fine-count cotton with jamdani butta, sold by the dozen.",
+      active: true,
+    },
+    {
+      id: "cat-fancy",
+      name: "Fancy Border",
+      prefix: "DMM-FNCY",
+      nextNumber: 1,
+      padding: 7,
+      defaultGstPct: 12,
+      defaultBundleSize: 6,
+      description: "Contrast border and heavy pallu pieces for festive counters.",
+      active: true,
+    },
+  ];
+}
+
 export function seedProducts(): AdminProduct[] {
-  return SAREES.map((saree) => {
+  const silk = seedCategories()[0]!;
+  return SAREES.map((saree, index) => {
     const [bare, freight, other] = COSTS[saree.id] ?? [
       Math.round(saree.pricePerPiece * 0.72),
       65,
@@ -46,14 +105,40 @@ export function seedProducts(): AdminProduct[] {
     return {
       ...saree,
       code: `DLH-${saree.id.replace("dsp-", "")}`,
+      categoryId: silk.id,
+      sku: formatSku(silk.prefix, index + 1, silk.padding),
       active: true,
       bareCost: bare,
       freightPerPiece: freight,
       otherCostPerPiece: other,
       gstPct: 5,
+      sellMode: "both" as const,
       customValues: {},
     };
   });
+}
+
+export function seedBundlePacks(): BundlePack[] {
+  return [
+    {
+      id: "bp-01",
+      name: "Temple Border Wedding Pack",
+      code: "PACK-TB6",
+      sareeIds: ["dsp-101", "dsp-103", "dsp-105"],
+      piecesPerDesign: 2,
+      active: true,
+      notes: "Six pieces across three temple-border designs — the counter's best mover.",
+    },
+    {
+      id: "bp-02",
+      name: "Muhurtham Ivory Pack",
+      code: "PACK-MI4",
+      sareeIds: ["dsp-107", "dsp-109"],
+      piecesPerDesign: 2,
+      active: true,
+      notes: "Four ivory pieces for muhurtham counters.",
+    },
+  ];
 }
 
 export function seedColors(): ColorDef[] {
@@ -280,6 +365,85 @@ export function seedEnquiries(): Enquiry[] {
   ];
 }
 
+export function seedBrand(): BrandConfig {
+  return { logoUrl: "", showLogo: false, showName: true, markText: "D" };
+}
+
+export function seedSlotConfig(): SlotConfig {
+  return {
+    startHour: 10,
+    endHour: 19,
+    durationMinutes: 30,
+    lunchStartHour: 13,
+    lunchEndHour: 14,
+    workingDays: [1, 2, 3, 4, 5, 6],
+    leadHours: 2,
+    maxPerSlot: 1,
+    horizonDays: 14,
+  };
+}
+
+export function seedPricingStrategy(): PricingStrategy {
+  return {
+    minMarginPct: 18,
+    roundTo: 50,
+    volumeTiers: [
+      { minPieces: 12, discountPct: 2 },
+      { minPieces: 24, discountPct: 4 },
+      { minPieces: 48, discountPct: 6 },
+    ],
+    maxTotalDiscountPct: 45,
+    alertBelowMarginPct: 20,
+  };
+}
+
+export function seedCoupons(): Coupon[] {
+  return [
+    {
+      id: "cp-01",
+      code: "WELCOME5",
+      label: "First order with the house",
+      kind: "percent",
+      value: 5,
+      minOrderValue: 25000,
+      maxDiscount: 4000,
+      maxMarginSharePct: 40,
+      usageLimit: 100,
+      used: 12,
+      active: true,
+      expiresAt: "2027-03-31",
+    },
+    {
+      id: "cp-02",
+      code: "FESTIVE2000",
+      label: "Wedding season flat off",
+      kind: "flat",
+      value: 2000,
+      minOrderValue: 40000,
+      maxDiscount: 2000,
+      maxMarginSharePct: 35,
+      usageLimit: 50,
+      used: 8,
+      active: true,
+      expiresAt: "2027-01-31",
+    },
+    {
+      id: "cp-03",
+      code: "BULK8",
+      label: "48-piece counter restock",
+      kind: "percent",
+      value: 8,
+      minOrderValue: 100000,
+      maxDiscount: 12000,
+      maxMarginSharePct: 50,
+      usageLimit: 0,
+      used: 3,
+      active: false,
+      expiresAt: "",
+    },
+  ];
+}
+
 export function seedSettings(): StoreSettings {
   return {
     storeName: "Dharmavaram Loom House",
@@ -288,11 +452,11 @@ export function seedSettings(): StoreSettings {
     email: "wholesale@dharmavaramloomhouse.in",
     gstin: "37ABCDE1234F1Z5",
     address: "Loom House, 14 Silk Market Road, Dharmavaram, Andhra Pradesh 515671",
+    brand: seedBrand(),
 
     minOrderPieces: 6,
     allowPieces: true,
     allowBundles: true,
-    defaultBuyMode: "pieces",
     defaultBundleSize: 6,
     showStock: true,
     showWeaver: true,
@@ -302,13 +466,27 @@ export function seedSettings(): StoreSettings {
     pricesIncludeGst: false,
     freeShippingAbove: 25000,
     shippingFlat: 850,
+    pricing: seedPricingStrategy(),
+    coupons: seedCoupons(),
 
     paymentMethods: [
-      { id: "upi", label: "UPI", enabled: true, note: "GPay, PhonePe, Paytm" },
-      { id: "card", label: "Card", enabled: true, note: "Credit & debit, 2% MDR absorbed" },
-      { id: "netbanking", label: "Netbanking", enabled: true, note: "All major banks" },
-      { id: "neft", label: "NEFT / RTGS", enabled: true, note: "Manual verification in 1 hour" },
-      { id: "cod", label: "Cash on delivery", enabled: false, note: "Not offered to new accounts" },
+      { id: "upi", label: "UPI", enabled: true, note: "GPay, PhonePe, Paytm", icon: "upi" },
+      { id: "card", label: "Card", enabled: true, note: "Credit & debit", icon: "card" },
+      { id: "netbanking", label: "Netbanking", enabled: true, note: "All major banks", icon: "bank" },
+      {
+        id: "neft",
+        label: "NEFT / RTGS",
+        enabled: true,
+        note: "Manual verification in 1 hour",
+        icon: "neft",
+      },
+      {
+        id: "cod",
+        label: "Cash on delivery",
+        enabled: false,
+        note: "Not offered to new accounts",
+        icon: "cod",
+      },
     ],
     codEnabled: false,
     codMaxValue: 15000,
@@ -318,7 +496,9 @@ export function seedSettings(): StoreSettings {
     videoPackingFee: 0,
     slotVideoEnabled: true,
     slotVisitEnabled: true,
-    /* 30-minute slots, 10:00–19:00 IST, lunch 13:00–14:00, no Sundays. */
+    slotConfig: seedSlotConfig(),
+    /* 30-minute slots, 10:00–19:00 IST. Lunch 1–2 pm and the 5–5:30 pm tea
+       break are not bookable, and there are no Sunday slots. */
     slotTimes: [
       "10:00 – 10:30 AM",
       "10:30 – 11:00 AM",
@@ -332,15 +512,17 @@ export function seedSettings(): StoreSettings {
       "03:30 – 04:00 PM",
       "04:00 – 04:30 PM",
       "04:30 – 05:00 PM",
-      "05:00 – 05:30 PM",
       "05:30 – 06:00 PM",
       "06:00 – 06:30 PM",
       "06:30 – 07:00 PM",
     ],
+    slotsPaused: false,
+    slotsPausedNote: "",
 
     notifySms: true,
     notifyEmail: true,
     notifyWhatsapp: true,
+    notifyStages: ["order", "slot", "payment", "packing", "dispatch", "delivery", "return"],
     cartReminderEnabled: true,
     cartReminderHours: 6,
 
@@ -410,29 +592,28 @@ export function seedSettings(): StoreSettings {
         showOnStorefront: false,
       },
     ],
-  };
-}
 
-export function seedAdminState(): AdminState {
-  return {
-    settings: seedSettings(),
-    products: seedProducts(),
-    colors: seedColors(),
-    parties: seedParties(),
-    employees: seedEmployees(),
-    purchaseOrders: seedPurchaseOrders(),
-    preOrders: seedPreOrders(),
-    enquiries: seedEnquiries(),
-    reminders: [
-      {
-        id: "REM-301",
-        contact: "orders@srilakshmisilks.in",
-        channel: "email",
-        pieces: 12,
-        value: 58200,
-        createdAt: "2026-12-24",
-        sent: false,
-      },
-    ],
+    /* Super admin starts with everything on; the owner narrows it per role. */
+    permissions: {
+      editInventory: true,
+      publishProducts: true,
+      editPricing: false,
+      viewCosts: false,
+      editPayments: false,
+      editStoreSettings: false,
+      editTeam: false,
+      manageParties: true,
+      manageCategories: false,
+      deleteRecords: false,
+    },
+
+    modules: {
+      weaversPage: true,
+      aboutPage: true,
+      appointments: true,
+      socialFeed: true,
+      contactForm: true,
+      preOrderEnquiry: true,
+    },
   };
 }

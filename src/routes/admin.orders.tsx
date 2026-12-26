@@ -131,8 +131,8 @@ function OrderDesk() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((order) => (
-                <tr key={order.id} className="hover:bg-secondary/30">
+              {rows.map((order, index) => (
+                <tr key={`${order.id}-${index}`} className="hover:bg-secondary/30">
                   <td className="px-4 py-2.5">
                     <Link
                       to="/orders/$orderId"

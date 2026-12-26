@@ -11,8 +11,17 @@ import {
   Percent,
   TrendingUp,
 } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
-import { AdminPageHeader, SectionCard, StatCard } from "@/components/admin/controls";
+import { AdminPageHeader, Bar, SectionCard, StatCard } from "@/components/admin/controls";
 import { StatusBadge } from "@/components/order-status";
 import { Badge } from "@/components/ui/badge";
 import { useAdmin } from "@/lib/backend";
@@ -64,6 +73,36 @@ function AdminOverview() {
   const openPOs = purchaseOrders.filter((p) => p.status === "draft" || p.status === "sent");
   const thinnest = [...products].sort((a, b) => marginPct(a) - marginPct(b))[0];
 
+  // Order value by month, last six months (oldest first).
+  const monthly = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - (5 - index));
+    return {
+      key: `${date.getFullYear()}-${date.getMonth()}`,
+      label: date.toLocaleString("en-IN", { month: "short" }),
+      value: 0,
+      pieces: 0,
+    };
+  });
+  for (const order of orders) {
+    const created = new Date(order.createdAt);
+    if (Number.isNaN(created.getTime())) continue;
+    const bucket = monthly.find((m) => m.key === `${created.getFullYear()}-${created.getMonth()}`);
+    if (!bucket) continue;
+    bucket.value += order.total;
+    bucket.pieces += order.lines.reduce((a, l) => a + l.pieces, 0);
+  }
+
+  // Pipeline: whatever statuses actually exist, counted.
+  const pipeline = Object.entries(
+    orders.reduce<Record<string, number>>((acc, order) => {
+      acc[order.status] = (acc[order.status] ?? 0) + 1;
+      return acc;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+  const pipelineMax = pipeline.reduce((a, [, count]) => Math.max(a, count), 0);
+
   const alerts = [
     {
       show: lowStock.length > 0,
@@ -109,7 +148,7 @@ function AdminOverview() {
           <>
             <Link
               to="/admin/settings"
-              className="inline-flex items-center gap-1.5 rounded-sm border border-border px-3 py-2 text-[12.5px] font-medium transition-colors hover:bg-secondary"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-3 py-2 text-[12.5px] font-medium transition-colors hover:bg-secondary"
             >
               Store settings
             </Link>
@@ -123,7 +162,7 @@ function AdminOverview() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={IndianRupee}
           label="Order value"
@@ -152,7 +191,96 @@ function AdminOverview() {
         />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr] lg:items-start">
+      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr] xl:items-start">
+        <section className="rounded-sm border border-border bg-card">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border p-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <TrendingUp className="size-4 text-clay" />
+                <h2 className="font-display text-[17px]">Order value, last six months</h2>
+              </div>
+              <p className="mt-1 text-[11.5px] text-muted-foreground">
+                {inr(monthly.reduce((a, m) => a + m.value, 0))} booked ·{" "}
+                {monthly.reduce((a, m) => a + m.pieces, 0)} pieces
+              </p>
+            </div>
+            <Badge variant="secondary" className="rounded-sm text-[9.5px] uppercase">
+              {settings.gstEnabled ? `GST ${settings.gstRatePct}%` : "No GST"}
+            </Badge>
+          </div>
+          <div className="h-[230px] w-full p-2">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={monthly} margin={{ top: 10, right: 12, bottom: 0, left: -16 }}>
+                <defs>
+                  <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--color-chart-1)" stopOpacity={0.32} />
+                    <stop offset="100%" stopColor="var(--color-chart-1)" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--color-border)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={56}
+                  tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+                  tickFormatter={(value: number) => inrCompact(value)}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: "var(--color-popover)",
+                    border: "1px solid var(--color-border)",
+                    borderRadius: 2,
+                    fontSize: 12,
+                    color: "var(--color-popover-foreground)",
+                  }}
+                  formatter={(value) => [inr(Number(value)), "Order value"]}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  stroke="var(--color-chart-1)"
+                  strokeWidth={1.6}
+                  fill="url(#revenueFill)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+
+        <SectionCard
+          title="Order pipeline"
+          description="Where every order currently sits."
+          icon={Package}
+        >
+          {pipeline.length === 0 ? (
+            <p className="p-4 text-[12.5px] text-muted-foreground">No orders yet.</p>
+          ) : (
+            pipeline.map(([status, count]) => (
+              <div key={status} className="p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <StatusBadge status={status as never} />
+                  <span className="tabular text-[12px] font-medium">{count}</span>
+                </div>
+                <div className="mt-2">
+                  <Bar value={count} max={pipelineMax} />
+                </div>
+              </div>
+            ))
+          )}
+        </SectionCard>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr] xl:items-start">
         <SectionCard
           title="Needs a decision"
           description="Live alerts computed from inventory, orders and enquiries."
@@ -253,8 +381,8 @@ function AdminOverview() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {orders.slice(0, 5).map((o) => (
-                  <tr key={o.id} className="hover:bg-secondary/30">
+                {orders.slice(0, 6).map((o, index) => (
+                  <tr key={`${o.id}-${index}`} className="hover:bg-secondary/30">
                     <td className="px-4 py-2.5">
                       <Link
                         to="/orders/$orderId"
@@ -293,7 +421,7 @@ function AdminOverview() {
         )}
       </SectionCard>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         <SectionCard
           title="Pre-orders & enquiries"
           description="Requirements that are not on the website yet."

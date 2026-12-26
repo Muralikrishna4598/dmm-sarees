@@ -4,16 +4,20 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
-import { seedAdminState } from "./seed";
+import { usePlatformActions, type PlatformActions } from "./platform-actions";
+import { seedAdminState } from "./platform-seed";
 import {
   partyKind,
   type AdminProduct,
   type AdminState,
+  type BundlePack,
   type CartReminder,
+  type CategoryDef,
   type ColorDef,
   type CustomFieldDef,
   type Employee,
@@ -26,6 +30,9 @@ import {
   type SocialLink,
   type StoreSettings,
 } from "./schema";
+
+export type { NewCompanyInput } from "./platform-actions";
+import { formatSku } from "./sku";
 
 /**
  * BACKEND STORE — the only writer of house configuration.
@@ -67,25 +74,48 @@ function mergeStored(stored: Partial<AdminState> | null): AdminState {
   return {
     ...base,
     ...stored,
-    settings: { ...base.settings, ...(stored.settings ?? {}) },
-    products: stored.products ?? base.products,
+    settings: {
+      ...base.settings,
+      ...(stored.settings ?? {}),
+      permissions: { ...base.settings.permissions, ...(stored.settings?.permissions ?? {}) },
+      modules: { ...base.settings.modules, ...(stored.settings?.modules ?? {}) },
+    },
+    products: (stored.products ?? base.products).map((p) => ({
+      ...p,
+      sellMode: p.sellMode ?? "both",
+      categoryId: p.categoryId ?? base.categories[0]!.id,
+      sku: p.sku ?? p.code,
+    })),
+    bundlePacks: stored.bundlePacks ?? base.bundlePacks,
     colors: stored.colors ?? base.colors,
+    categories: stored.categories ?? base.categories,
     parties: stored.parties ?? base.parties,
     employees: stored.employees ?? base.employees,
     purchaseOrders: stored.purchaseOrders ?? base.purchaseOrders,
     preOrders: stored.preOrders ?? base.preOrders,
     enquiries: stored.enquiries ?? base.enquiries,
     reminders: stored.reminders ?? base.reminders,
+    platform: stored.platform
+      ? {
+          ...base.platform,
+          ...stored.platform,
+          settings: { ...base.platform.settings, ...(stored.platform.settings ?? {}) },
+        }
+      : base.platform,
   };
 }
 
-interface AdminStoreValue extends AdminState {
+interface AdminStoreValue extends AdminState, PlatformActions {
   hydrated: boolean;
   activeProducts: AdminProduct[];
+  activePacks: BundlePack[];
   activeColors: ColorDef[];
   suppliers: Party[];
   weavers: Party[];
   videoEmployees: Employee[];
+  addBundlePack: (pack: BundlePack) => void;
+  updateBundlePack: (id: string, patch: Partial<BundlePack>) => void;
+  removeBundlePack: (id: string) => void;
   updateSettings: (patch: Partial<StoreSettings>) => void;
   updatePaymentMethod: (id: string, patch: Partial<PaymentMethodDef>) => void;
   updateSocial: (id: string, patch: Partial<SocialLink>) => void;
@@ -99,6 +129,11 @@ interface AdminStoreValue extends AdminState {
   addColor: (color: Omit<ColorDef, "id">) => void;
   updateColor: (id: string, patch: Partial<ColorDef>) => void;
   removeColor: (id: string) => void;
+  addCategory: (category: Omit<CategoryDef, "id">) => void;
+  updateCategory: (id: string, patch: Partial<CategoryDef>) => void;
+  removeCategory: (id: string) => void;
+  /** Take the next SKU in a category's series and advance its counter. */
+  allocateSku: (categoryId: string) => string;
   addParty: (party: Party) => void;
   updateParty: (id: string, patch: Partial<Party>) => void;
   removeParty: (id: string) => void;
@@ -121,6 +156,9 @@ const AdminContext = createContext<AdminStoreValue | null>(null);
 
 export function AdminProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AdminState>(() => seedAdminState());
+  /** Latest state for handlers that must read before they write (SKU series). */
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -131,6 +169,8 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (hydrated) writeJson(ADMIN_KEY, state);
   }, [state, hydrated]);
+
+  const platform = usePlatformActions(state, setState, hydrated);
 
   const updateSettings = useCallback((patch: Partial<StoreSettings>) => {
     setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
@@ -213,6 +253,21 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, products: prev.products.filter((p) => p.id !== id) }));
   }, []);
 
+  const addBundlePack = useCallback((pack: BundlePack) => {
+    setState((prev) => ({ ...prev, bundlePacks: [pack, ...prev.bundlePacks] }));
+  }, []);
+
+  const updateBundlePack = useCallback((id: string, patch: Partial<BundlePack>) => {
+    setState((prev) => ({
+      ...prev,
+      bundlePacks: prev.bundlePacks.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+  }, []);
+
+  const removeBundlePack = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, bundlePacks: prev.bundlePacks.filter((p) => p.id !== id) }));
+  }, []);
+
   const addColor = useCallback((color: Omit<ColorDef, "id">) => {
     setState((prev) => ({
       ...prev,
@@ -229,6 +284,40 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
   const removeColor = useCallback((id: string) => {
     setState((prev) => ({ ...prev, colors: prev.colors.filter((c) => c.id !== id) }));
+  }, []);
+
+  const addCategory = useCallback((category: Omit<CategoryDef, "id">) => {
+    setState((prev) => ({
+      ...prev,
+      categories: [...prev.categories, { ...category, id: newRecordId("cat") }],
+    }));
+  }, []);
+
+  const updateCategory = useCallback((id: string, patch: Partial<CategoryDef>) => {
+    setState((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+  }, []);
+
+  const removeCategory = useCallback((id: string) => {
+    setState((prev) => ({ ...prev, categories: prev.categories.filter((c) => c.id !== id) }));
+  }, []);
+
+  /**
+   * Hand out the next SKU in a family and move that family's counter on. The
+   * ref keeps two allocations in the same tick from handing out one number.
+   */
+  const allocateSku = useCallback((categoryId: string): string => {
+    const category = stateRef.current.categories.find((c) => c.id === categoryId);
+    if (!category) return "";
+    const sku = formatSku(category.prefix, category.nextNumber, category.padding);
+    const advanced = stateRef.current.categories.map((c) =>
+      c.id === categoryId ? { ...c, nextNumber: c.nextNumber + 1 } : c,
+    );
+    stateRef.current = { ...stateRef.current, categories: advanced };
+    setState((prev) => ({ ...prev, categories: advanced }));
+    return sku;
   }, []);
 
   const addParty = useCallback((party: Party) => {
@@ -317,6 +406,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const activeProducts = useMemo(() => state.products.filter((p) => p.active), [state.products]);
+  const activePacks = useMemo(
+    () => state.bundlePacks.filter((p) => p.active && p.sareeIds.length > 0),
+    [state.bundlePacks],
+  );
   const activeColors = useMemo(() => state.colors.filter((c) => c.active), [state.colors]);
   const suppliers = useMemo(
     () => state.parties.filter((p) => partyKind(p) === "supplier"),
@@ -333,12 +426,17 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
   const value: AdminStoreValue = {
     ...state,
+    ...platform,
     hydrated,
     activeProducts,
+    activePacks,
     activeColors,
     suppliers,
     weavers,
     videoEmployees,
+    addBundlePack,
+    updateBundlePack,
+    removeBundlePack,
     updateSettings,
     updatePaymentMethod,
     updateSocial,
@@ -352,6 +450,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     addColor,
     updateColor,
     removeColor,
+    addCategory,
+    updateCategory,
+    removeCategory,
+    allocateSku,
     addParty,
     updateParty,
     removeParty,
