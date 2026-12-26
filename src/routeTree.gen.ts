@@ -31,6 +31,7 @@ import { Route as AdminProductsRouteImport } from './routes/admin.products'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminLoginRouteImport } from './routes/admin_.login'
+import { Route as ApiPushGithubRouteImport } from './routes/api/push-github'
 import { Route as ShopIndexRouteImport } from './routes/shop.index'
 import { Route as ShopSareeIdRouteImport } from './routes/shop.$sareeId'
 import { Route as TrackOrderIdRouteImport } from './routes/track.$orderId'
@@ -146,6 +147,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
   path: '/admin/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPushGithubRoute = ApiPushGithubRouteImport.update({
+  id: '/api/push-github',
+  path: '/api/push-github',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShopIndexRoute = ShopIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -189,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/login': typeof AdminLoginRoute
+  '/api/push-github': typeof ApiPushGithubRoute
   '/shop/$sareeId': typeof ShopSareeIdRoute
   '/track/$orderId': typeof TrackOrderIdRoute
   '/admin/': typeof AdminIndexRoute
@@ -214,6 +221,7 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/login': typeof AdminLoginRoute
+  '/api/push-github': typeof ApiPushGithubRoute
   '/shop/$sareeId': typeof ShopSareeIdRoute
   '/track/$orderId': typeof TrackOrderIdRoute
   '/admin': typeof AdminIndexRoute
@@ -243,6 +251,7 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin_/login': typeof AdminLoginRoute
+  '/api/push-github': typeof ApiPushGithubRoute
   '/shop/$sareeId': typeof ShopSareeIdRoute
   '/track/$orderId': typeof TrackOrderIdRoute
   '/admin/': typeof AdminIndexRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/login'
+    | '/api/push-github'
     | '/shop/$sareeId'
     | '/track/$orderId'
     | '/admin/'
@@ -297,6 +307,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/login'
+    | '/api/push-github'
     | '/shop/$sareeId'
     | '/track/$orderId'
     | '/admin'
@@ -325,6 +336,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/settings'
     | '/admin_/login'
+    | '/api/push-github'
     | '/shop/$sareeId'
     | '/track/$orderId'
     | '/admin/'
@@ -344,6 +356,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   WeaversRoute: typeof WeaversRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  ApiPushGithubRoute: typeof ApiPushGithubRoute
   TrackOrderIdRoute: typeof TrackOrderIdRoute
 }
 
@@ -503,6 +516,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/push-github': {
+      id: '/api/push-github'
+      path: '/api/push-github'
+      fullPath: '/api/push-github'
+      preLoaderRoute: typeof ApiPushGithubRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shop/': {
       id: '/shop/'
       path: '/'
@@ -599,6 +619,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   WeaversRoute: WeaversRoute,
   AdminLoginRoute: AdminLoginRoute,
+  ApiPushGithubRoute: ApiPushGithubRoute,
   TrackOrderIdRoute: TrackOrderIdRoute,
 }
 export const routeTree = rootRouteImport
